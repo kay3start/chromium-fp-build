@@ -24,6 +24,7 @@ import downloads
 import domain_substitution
 import prune_binaries
 import patches
+import refit
 from _common import ENCODING, USE_REGISTRY, ExtractorEnum, get_logger
 sys.path.pop(0)
 
@@ -350,6 +351,16 @@ def main():
             shutil.copy2(dll, CRUBIT_EXE.parent / dll.name)
         subprocess.run([str(CRUBIT_EXE), '--help'], stdout=subprocess.DEVNULL, check=True)
 
+    # A tree saved by an earlier run may lack our latest patches
+    refit.fix(Path('.').resolve(), patch_bin=Path(_PATCH_BIN_RELPATH).resolve())
+    started = time.time()
+    if args.ci:
+        # What our own patches touch first, not stopping at the first error
+        ours = refit.targets(Path('.').resolve(), Path('third_party', 'ninja', 'ninja.exe').resolve())
+        get_logger().info('Compiling the %d files our patches touch...', len(ours))
+        _run_build_process_timeout('third_party\\ninja\\ninja.exe', '-k', '0', '-j', str(args.thread_count or 4),
+                                   '-C', 'out\\Default', *ours, timeout=4.5*60*60)
+
     # Ninja commandline
     ninja_commandline = ['third_party\\ninja\\ninja.exe']
     if args.thread_count is not None:
@@ -362,7 +373,7 @@ def main():
 
     # Run ninja
     if args.ci:
-        _run_build_process_timeout(*ninja_commandline, timeout=4.5*60*60)
+        _run_build_process_timeout(*ninja_commandline, timeout=max(60, 4.5*60*60 - (time.time() - started)))
         # package
         os.chdir(_ROOT_DIR)
         subprocess.run([sys.executable, 'package.py', '--cpu-arch', '32bit' if args.x86 else 'arm' if args.arm else '64bit'])
