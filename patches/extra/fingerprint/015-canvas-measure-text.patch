@@ -1,0 +1,24 @@
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+@@ -2273,13 +2273,13 @@ TextMetrics* BaseRenderingContext2D::measureText(const String& text) {
+   if (command_line->HasSwitch(switches::kFingerprint) &&
+       (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+        command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
+-    if (HostAsOffscreenCanvas()) {
+-      if (auto* window = DynamicTo<LocalDOMWindow>(GetTopExecutionContext())) {
+-        if (window->GetFrame() && window->GetFrame()->GetDocument())
+-          text_metrics->Shuffle(window->GetFrame()->GetDocument()->GetNoiseFactorX());
+-      }
+-    } else if (HTMLCanvasElement* canvas = HostAsHTMLCanvasElement()) {
+-      text_metrics->Shuffle(canvas->GetDocument().GetNoiseFactorX());
++    const std::string noise_key =
++        command_line->GetSwitchValueASCII(switches::kFingerprint) +
++        "clientrects_noise_x";
++    const uint32_t hash_x = std::hash<std::string>{}(noise_key);
++    const double noise_x = (hash_x / 4294967295.0 - 0.5) * 0.00001;
++    if (text.length() > 0 && (HostAsOffscreenCanvas() || HostAsHTMLCanvasElement())) {
++      text_metrics->Shuffle(noise_x);
+     }
+   }
+   return text_metrics;

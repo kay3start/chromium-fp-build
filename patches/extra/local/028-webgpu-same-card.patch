@@ -1,0 +1,149 @@
+diff --git a/third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc b/third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc
+--- a/third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc
+@@ -206,6 +206,17 @@ bool IsWebGLFingerprintEnabled() {
+   return GetActiveWebGLConfig() != nullptr;
+ }
+ 
++std::string ClaimedWebGLRenderer() {
++  const WebGLConfig* config = GetActiveWebGLConfig();
++  if (!config) {
++    return std::string();
++  }
++  const std::string named =
++      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++          switches::kFingerprintGpuRenderer);
++  return named.empty() ? std::string(RendererOf(*config)) : named;
++}
++
+ bool TryGetWebGLParameter(ScriptState* script_state,
+                           unsigned pname,
+                           bool is_webgl2,
+diff --git a/third_party/blink/renderer/modules/webgl/webgl_fingerprint.h b/third_party/blink/renderer/modules/webgl/webgl_fingerprint.h
+--- a/third_party/blink/renderer/modules/webgl/webgl_fingerprint.h
++++ b/third_party/blink/renderer/modules/webgl/webgl_fingerprint.h
+@@ -8,6 +8,8 @@
+ #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGL_WEBGL_FINGERPRINT_H_
+ #define THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGL_WEBGL_FINGERPRINT_H_
+ 
++#include <string>
++
+ #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
+ #include "third_party/blink/renderer/core/typed_arrays/dom_typed_array.h"
+ 
+@@ -20,6 +22,10 @@ class ScriptState;
+ // --disable-spoofing=...gpu...).
+ bool IsWebGLFingerprintEnabled();
+ 
++// The UNMASKED_RENDERER_WEBGL string pages read, "" when it is the real one:
++// what else names the graphics card (WebGPU) has to name the same card.
++std::string ClaimedWebGLRenderer();
++
+ // Tries to produce a spoofed getParameter() value for |pname|. Returns true and
+ // sets |*out| when |pname| is overridden by the active config; returns false
+ // otherwise (the caller must fall back to the real implementation).
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc b/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
+--- a/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
+@@ -4,6 +4,9 @@
+ 
+ #include "third_party/blink/renderer/modules/webgpu/gpu_adapter.h"
+ 
++#include <string>
++#include <string_view>
++
+ #include "services/metrics/public/cpp/ukm_builders.h"
+ #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_object_builder.h"
+@@ -12,6 +15,7 @@
+ #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_request_adapter_options.h"
+ #include "third_party/blink/renderer/core/dom/dom_exception.h"
+ #include "third_party/blink/renderer/core/inspector/console_message.h"
++#include "third_party/blink/renderer/modules/webgl/webgl_fingerprint.h"
+ #include "third_party/blink/renderer/modules/webgpu/dawn_enum_conversions.h"
+ #include "third_party/blink/renderer/modules/webgpu/gpu.h"
+ #include "third_party/blink/renderer/modules/webgpu/gpu_adapter_info.h"
+@@ -53,6 +57,69 @@ GPUSupportedFeatures* MakeFeatureNameSet(wgpu::Adapter adapter) {
+ 
+ }  // anonymous namespace
+ 
++namespace {
++
++struct ClaimedAdapter {
++  std::string_view vendor;
++  std::string_view architecture;
++};
++
++// GPUAdapterInfo.vendor / .architecture of the card a WebGL renderer string
++// names, spelled as Dawn spells them (dawn/gpu_info.json). Empty = not known.
++ClaimedAdapter AdapterForRenderer(std::string_view renderer) {
++  const auto has = [renderer](std::string_view part) {
++    return renderer.find(part) != std::string_view::npos;
++  };
++  if (has("Apple")) {
++    return {"apple", "metal-3"};
++  }
++  if (has("NVIDIA")) {
++    if (has("RTX 50")) {
++      return {"nvidia", "blackwell"};
++    }
++    if (has("RTX 40")) {
++      return {"nvidia", "lovelace"};
++    }
++    if (has("RTX 30")) {
++      return {"nvidia", "ampere"};
++    }
++    if (has("RTX 20") || has("GTX 16")) {
++      return {"nvidia", "turing"};
++    }
++    if (has("GTX 10")) {
++      return {"nvidia", "pascal"};
++    }
++    return {"nvidia", ""};
++  }
++  if (has("AMD")) {
++    if (has("RX 90")) {
++      return {"amd", "rdna-4"};
++    }
++    if (has("RX 7") || has("780M") || has("760M")) {
++      return {"amd", "rdna-3"};
++    }
++    if (has("RX 6") || has("680M")) {
++      return {"amd", "rdna-2"};
++    }
++    if (has("RX 55") || has("RX 56") || has("RX 57")) {
++      return {"amd", "rdna-1"};
++    }
++    return {"amd", "gcn-5"};
++  }
++  if (has("Intel")) {
++    if (has("Arc(TM) A")) {
++      return {"intel", "gen-12hp"};
++    }
++    if (has("Graphics 6") || has("Graphics 5")) {
++      return {"intel", "gen-9"};
++    }
++    return {"intel", "gen-12lp"};
++  }
++  return {};
++}
++
++}  // namespace
++
+ GPUAdapter::GPUAdapter(
+     GPU* gpu,
+     wgpu::Adapter handle,
+@@ -97,6 +164,13 @@ GPUAdapter::GPUAdapter(
+ 
+   vendor_ = String::FromUtf8(info.vendor);
+   architecture_ = String::FromUtf8(info.architecture);
++  if (const std::string claimed = ClaimedWebGLRenderer(); !claimed.empty()) {
++    if (const ClaimedAdapter adapter = AdapterForRenderer(claimed);
++        !adapter.vendor.empty()) {
++      vendor_ = String::FromUtf8(adapter.vendor);
++      architecture_ = String::FromUtf8(adapter.architecture);
++    }
++  }
+   if (info.deviceID <= 0xffff) {
+     device_ = Format("0x{:04x}", info.deviceID);
+   } else {
