@@ -1,0 +1,24 @@
+name: Build macOS binaries of Ungoogled Chromium
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'mac-*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build macOS binaries of Ungoogled Chromium
+    strategy:
+      matrix:
+        arch: [arm64]
+      fail-fast: true
+      max-parallel: 2
+    uses: ./.github/workflows/building.yml
+    secrets: inherit
+    with:
+      arch: ${{ matrix.arch }}
+      os: macos-15
+
