@@ -21,12 +21,17 @@ echo "status=running" >> $GITHUB_OUTPUT
 
 set +e
 
+# As many compiles at once as there are cores: ninja's own choice (two more) swaps on the free 7 GB machines, minutes at a time
+_jobs="$(sysctl -n hw.ncpu)"
+( set +x; while sleep 600 >/dev/null 2>&1; do echo "memory: $(sysctl -n vm.swapusage)"; done ) &
+trap "kill $!" EXIT # it would keep the log's pipe, and so the step, open
+
 # A tree saved by an earlier run may lack our latest patches; then what our patches touch first, not stopping at the first error
 python3 "$_root_dir/ungoogled-chromium/utils/refit.py" fix "$_src_dir" || exit 1
 _ours="$(python3 "$_root_dir/ungoogled-chromium/utils/refit.py" targets "$_src_dir" "$(command -v ninja)")" || exit 1
 _check_start=$(date +%s)
 # shellcheck disable=SC2086
-timeout -k 7m -s SIGTERM ${_remaining_time:-19680}s ninja -C out/Default -k 0 $_ours
+timeout -k 7m -s SIGTERM ${_remaining_time:-19680}s ninja -C out/Default -j "$_jobs" -k 0 $_ours
 _error_code="${?}"
 if [[ "$_error_code" -eq 124 ]]; then
     exit 0
@@ -36,7 +41,7 @@ if [[ "$_error_code" -ne 0 ]]; then
 fi
 _remaining_time=$(( ${_remaining_time:-19680} - $(date +%s) + _check_start ))
 
-timeout -k 7m -s SIGTERM ${_remaining_time}s ninja -C out/Default chrome # 328 m as default $_remaining_time
+timeout -k 7m -s SIGTERM ${_remaining_time}s ninja -C out/Default -j "$_jobs" chrome # 328 m as default $_remaining_time
 
 _error_code="${?}"
 if [[ "$_error_code" -eq 124 ]]; then
