@@ -21,7 +21,22 @@ echo "status=running" >> $GITHUB_OUTPUT
 
 set +e
 
-timeout -k 7m -s SIGTERM ${_remaining_time:-19680}s ninja -C out/Default chrome # 328 m as default $_remaining_time
+# A tree saved by an earlier run may lack our latest patches; then what our patches touch first, not stopping at the first error
+python3 "$_root_dir/ungoogled-chromium/utils/refit.py" fix "$_src_dir" || exit 1
+_ours="$(python3 "$_root_dir/ungoogled-chromium/utils/refit.py" targets "$_src_dir" "$(command -v ninja)")" || exit 1
+_check_start=$(date +%s)
+# shellcheck disable=SC2086
+timeout -k 7m -s SIGTERM ${_remaining_time:-19680}s ninja -C out/Default -k 0 $_ours
+_error_code="${?}"
+if [[ "$_error_code" -eq 124 ]]; then
+    exit 0
+fi
+if [[ "$_error_code" -ne 0 ]]; then
+    exit "$_error_code"
+fi
+_remaining_time=$(( ${_remaining_time:-19680} - $(date +%s) + _check_start ))
+
+timeout -k 7m -s SIGTERM ${_remaining_time}s ninja -C out/Default chrome # 328 m as default $_remaining_time
 
 _error_code="${?}"
 if [[ "$_error_code" -eq 124 ]]; then
