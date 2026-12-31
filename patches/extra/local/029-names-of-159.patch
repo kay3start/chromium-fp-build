@@ -1,0 +1,576 @@
+What the 150 patches name differently on Chromium 159:
+- FontFaceCreationType is a scoped enum now
+- partition_alloc::MaxDirectMapped() is gone; the 2 GB limit is written out
+- timezone_controller.cc includes blink/public/common/switches.h, so inside
+  namespace blink "switches::" is blink::switches: ours are ::switches::
+- headers that used to arrive through others are included by name
+--- a/components/embedder_support/user_agent_utils.cc
++++ b/components/embedder_support/user_agent_utils.cc
+@@ -261,9 +261,9 @@
+ std::string GetUserAgentPlatform() {
+   const base::CommandLine* command_line =
+       base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprintPlatform)) {
++  if (command_line->HasSwitch(::switches::kFingerprintPlatform)) {
+     const std::string claimed = base::ToLowerASCII(
+-        command_line->GetSwitchValueASCII(switches::kFingerprintPlatform));
++        command_line->GetSwitchValueASCII(::switches::kFingerprintPlatform));
+     if (claimed == "windows") {
+       return "";
+     }
+@@ -296,9 +296,9 @@
+ std::string GetUnifiedPlatform() {
+   const base::CommandLine* command_line =
+       base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprintPlatform)) {
++  if (command_line->HasSwitch(::switches::kFingerprintPlatform)) {
+     const std::string claimed = base::ToLowerASCII(
+-        command_line->GetSwitchValueASCII(switches::kFingerprintPlatform));
++        command_line->GetSwitchValueASCII(::switches::kFingerprintPlatform));
+     if (claimed == "windows") {
+       return "Windows NT 10.0; Win64; x64";
+     }
+--- a/third_party/blink/common/user_agent/user_agent_metadata.cc
++++ b/third_party/blink/common/user_agent/user_agent_metadata.cc
+@@ -320,12 +320,12 @@
+   using namespace ungoogled::fingerprint;
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+ 
+-  if (command_line->HasSwitch(switches::kFingerprintBrand)) {
++  if (command_line->HasSwitch(::switches::kFingerprintBrand)) {
+     std::string brand = base::ToLowerASCII(
+-        command_line->GetSwitchValueASCII(switches::kFingerprintBrand));
++        command_line->GetSwitchValueASCII(::switches::kFingerprintBrand));
+     // 1. Chrome with custom version
+-    if (brand == "chrome" && command_line->HasSwitch(switches::kFingerprintBrandVersion)) {
+-      return command_line->GetSwitchValueASCII(switches::kFingerprintBrandVersion);
++    if (brand == "chrome" && command_line->HasSwitch(::switches::kFingerprintBrandVersion)) {
++      return command_line->GetSwitchValueASCII(::switches::kFingerprintBrandVersion);
+     }
+     // 2. Non-Chrome brand (Edge) -> use latest Chromium version
+     if (brand != "chrome" && !brand.empty()) {
+@@ -334,10 +334,10 @@
+   }
+ 
+   // 3. Check if has fingerprint seed
+-  if (command_line->HasSwitch(switches::kFingerprint)) {
++  if (command_line->HasSwitch(::switches::kFingerprint)) {
+     int seed = 0;
+     base::StringToInt(
+-        command_line->GetSwitchValueASCII(switches::kFingerprint), &seed);
++        command_line->GetSwitchValueASCII(::switches::kFingerprint), &seed);
+     return kChromeVersions[seed % std::size(kChromeVersions)];
+   }
+ 
+@@ -357,14 +357,14 @@
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+ 
+   // 自定义版本优先
+-  if (command_line->HasSwitch(switches::kFingerprintPlatformVersion)) {
+-    return command_line->GetSwitchValueASCII(switches::kFingerprintPlatformVersion);
++  if (command_line->HasSwitch(::switches::kFingerprintPlatformVersion)) {
++    return command_line->GetSwitchValueASCII(::switches::kFingerprintPlatformVersion);
+   }
+ 
+   int seed = 0;
+-  if (command_line->HasSwitch(switches::kFingerprint)) {
++  if (command_line->HasSwitch(::switches::kFingerprint)) {
+     base::StringToInt(
+-        command_line->GetSwitchValueASCII(switches::kFingerprint), &seed);
++        command_line->GetSwitchValueASCII(::switches::kFingerprint), &seed);
+   }
+ 
+   if (platform == "windows") {
+@@ -396,19 +396,19 @@
+   std::optional<blink::UserAgentBrandVersion> additional_brand_major = std::nullopt;
+   std::optional<blink::UserAgentBrandVersion> additional_brand_full = std::nullopt;
+ 
+-  if (command_line->HasSwitch(switches::kFingerprintBrand)) {
++  if (command_line->HasSwitch(::switches::kFingerprintBrand)) {
+     std::string brand_name = base::ToLowerASCII(
+-        command_line->GetSwitchValueASCII(switches::kFingerprintBrand));
+-    std::string custom_version = command_line->HasSwitch(switches::kFingerprintBrandVersion)
+-        ? command_line->GetSwitchValueASCII(switches::kFingerprintBrandVersion) : "";
++        command_line->GetSwitchValueASCII(::switches::kFingerprintBrand));
++    std::string custom_version = command_line->HasSwitch(::switches::kFingerprintBrandVersion)
++        ? command_line->GetSwitchValueASCII(::switches::kFingerprintBrandVersion) : "";
+ 
+     if (brand_name == "chrome") {
+       chrome_brand = kChromeDisplayName;
+     } else if (brand_name == "edge") {
+       int edge_seed = 0;
+-      if (command_line->HasSwitch(switches::kFingerprint)) {
++      if (command_line->HasSwitch(::switches::kFingerprint)) {
+         base::StringToInt(
+-            command_line->GetSwitchValueASCII(switches::kFingerprint), &edge_seed);
++            command_line->GetSwitchValueASCII(::switches::kFingerprint), &edge_seed);
+       }
+       std::string edge_version = custom_version.empty()
+           ? kEdgeVersions[edge_seed % std::size(kEdgeVersions)] : custom_version;
+@@ -430,9 +430,9 @@
+   }
+ 
+   // Handle platform information
+-  if (command_line->HasSwitch(switches::kFingerprintPlatform)) {
++  if (command_line->HasSwitch(::switches::kFingerprintPlatform)) {
+     std::string platform_value = base::ToLowerASCII(
+-        command_line->GetSwitchValueASCII(switches::kFingerprintPlatform));
++        command_line->GetSwitchValueASCII(::switches::kFingerprintPlatform));
+     if (platform_value == "windows") {
+       metadata->platform = kWindowsPlatform;
+       metadata->platform_version = GetPlatformVersion("windows");
+@@ -454,14 +454,14 @@
+ 
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+ 
+-  if (!command_line->HasSwitch(switches::kFingerprintBrand)) {
++  if (!command_line->HasSwitch(::switches::kFingerprintBrand)) {
+     return "";
+   }
+ 
+   std::string brand = base::ToLowerASCII(
+-      command_line->GetSwitchValueASCII(switches::kFingerprintBrand));
+-  std::string version = command_line->HasSwitch(switches::kFingerprintBrandVersion)
+-      ? command_line->GetSwitchValueASCII(switches::kFingerprintBrandVersion)
++      command_line->GetSwitchValueASCII(::switches::kFingerprintBrand));
++  std::string version = command_line->HasSwitch(::switches::kFingerprintBrandVersion)
++      ? command_line->GetSwitchValueASCII(::switches::kFingerprintBrandVersion)
+       : "";
+ 
+   if (brand == "chrome") {
+--- a/third_party/blink/renderer/core/dom/document.cc
++++ b/third_party/blink/renderer/core/dom/document.cc
+@@ -1065,8 +1065,8 @@
+   TRACE_EVENT("blink", "Document::Document", perfetto::Flow::FromPointer(this));
+   DCHECK(agent_);
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprint)) {
+-    std::string seed_str = command_line->GetSwitchValueASCII(switches::kFingerprint);
++  if (command_line->HasSwitch(::switches::kFingerprint)) {
++    std::string seed_str = command_line->GetSwitchValueASCII(::switches::kFingerprint);
+     // 为x和y使用不同的组合字符串
+     std::string combined_x = seed_str + "offset_x";
+     std::string combined_y = seed_str + "offset_y";
+--- a/third_party/blink/renderer/core/dom/element.cc
++++ b/third_party/blink/renderer/core/dom/element.cc
+@@ -3543,9 +3543,9 @@
+                                                      *element_layout_object);
+   }
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprint) &&
+-      (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+-       command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("clientrects") == std::string::npos)) {
++  if (command_line->HasSwitch(::switches::kFingerprint) &&
++      (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
++       command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("clientrects") == std::string::npos)) {
+     if (!ShouldSkipClientRectsOffset()) {
+       for (auto& rect : rects) {
+         rect.Offset(GetDocument().GetNoiseFactorX(), GetDocument().GetNoiseFactorY());
+@@ -3639,9 +3639,9 @@
+   GetDocument().AdjustRectForScrollAndAbsoluteZoom(result,
+                                                    *element_layout_object);
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprint) &&
+-      (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+-       command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("clientrects") == std::string::npos)) {
++  if (command_line->HasSwitch(::switches::kFingerprint) &&
++      (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
++       command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("clientrects") == std::string::npos)) {
+     if (!ShouldSkipClientRectsOffset()) {
+       result.Offset(GetDocument().GetNoiseFactorX(), GetDocument().GetNoiseFactorY());
+     }
+--- a/third_party/blink/renderer/core/dom/range.cc
++++ b/third_party/blink/renderer/core/dom/range.cc
+@@ -1671,9 +1671,9 @@
+   GetBorderAndTextQuads(quads);
+ 
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprint) &&
+-      (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+-       command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("clientrects") == std::string::npos)) {
++  if (command_line->HasSwitch(::switches::kFingerprint) &&
++      (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
++       command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("clientrects") == std::string::npos)) {
+     for (gfx::QuadF& quad : quads) {
+       quad.Offset(owner_document_->GetNoiseFactorX(), owner_document_->GetNoiseFactorY());
+     }
+@@ -1688,9 +1688,9 @@
+   SyncScrollAttemptHeuristic::DidAccessScrollOffset();
+   auto rect = BoundingRect();
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprint) &&
+-      (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+-       command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("clientrects") == std::string::npos)) {
++  if (command_line->HasSwitch(::switches::kFingerprint) &&
++      (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
++       command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("clientrects") == std::string::npos)) {
+     rect.Offset(owner_document_->GetNoiseFactorX(), owner_document_->GetNoiseFactorY());
+   }
+   return DOMRect::FromRectF(rect);
+--- a/third_party/blink/renderer/core/execution_context/navigator_base.cc
++++ b/third_party/blink/renderer/core/execution_context/navigator_base.cc
+@@ -6,6 +6,7 @@
+ 
+ #include "base/command_line.h"
+ #include "base/feature_list.h"
++#include "base/strings/string_util.h"
+ #include "components/ungoogled/ungoogled_switches.h"
+ #include "build/build_config.h"
+ #include "third_party/blink/public/common/features.h"
+@@ -36,8 +37,8 @@
+ String GetReducedNavigatorPlatform() {
+ const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+ 
+-if (command_line->HasSwitch(switches::kFingerprintPlatform)) {
+-  std::string custom_platform = base::ToLowerASCII(command_line->GetSwitchValueASCII(switches::kFingerprintPlatform));
++if (command_line->HasSwitch(::switches::kFingerprintPlatform)) {
++  std::string custom_platform = base::ToLowerASCII(command_line->GetSwitchValueASCII(::switches::kFingerprintPlatform));
+ 
+   if (custom_platform == "windows") {
+     return "Win32";
+--- a/third_party/blink/renderer/core/frame/navigator.cc
++++ b/third_party/blink/renderer/core/frame/navigator.cc
+@@ -45,9 +45,9 @@
+ String Navigator::platform() const {
+   const base::CommandLine* command_line =
+       base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprintPlatform)) {
++  if (command_line->HasSwitch(::switches::kFingerprintPlatform)) {
+     const std::string claimed = base::ToLowerASCII(
+-        command_line->GetSwitchValueASCII(switches::kFingerprintPlatform));
++        command_line->GetSwitchValueASCII(::switches::kFingerprintPlatform));
+     if (claimed == "windows") {
+       return "Win32";
+     }
+--- a/third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc
++++ b/third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc
+@@ -16,14 +16,14 @@
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+ 
+   // 1. Explicit override.
+-  if (command_line->HasSwitch(switches::kFingerprintHardwareConcurrency)) {
+-    std::string value = command_line->GetSwitchValueASCII(switches::kFingerprintHardwareConcurrency);
++  if (command_line->HasSwitch(::switches::kFingerprintHardwareConcurrency)) {
++    std::string value = command_line->GetSwitchValueASCII(::switches::kFingerprintHardwareConcurrency);
+     unsigned long custom_concurrency = std::stoul(value);
+     return static_cast<unsigned>(custom_concurrency);
+   }
+ 
+-  if (command_line->HasSwitch(switches::kFingerprint)) {
+-    std::string fingerprint_str = command_line->GetSwitchValueASCII(switches::kFingerprint);
++  if (command_line->HasSwitch(::switches::kFingerprint)) {
++    std::string fingerprint_str = command_line->GetSwitchValueASCII(::switches::kFingerprint);
+     // 64-bit seed so the macOS SoC index (seed % N) matches webgl_fingerprint.cc
+     // (which parses the seed via base::StringToUint64) for every seed value.
+     uint64_t fingerprint = std::stoull(fingerprint_str);
+@@ -33,7 +33,7 @@
+     //    kMacOSWebGLConfigs so WebGL agrees), level 2 picks one of that SoC's
+     //    real (cpu, memory) variants.
+     if (base::ToLowerASCII(command_line->GetSwitchValueASCII(
+-            switches::kFingerprintPlatform)) == "macos") {
++            ::switches::kFingerprintPlatform)) == "macos") {
+       using ungoogled::fingerprint::kMacOSDeviceProfiles;
+       size_t n = std::size(kMacOSDeviceProfiles);
+       const auto& profile = kMacOSDeviceProfiles[fingerprint % n];
+--- a/third_party/blink/renderer/core/frame/navigator_device_memory.cc
++++ b/third_party/blink/renderer/core/frame/navigator_device_memory.cc
+@@ -19,15 +19,15 @@
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+ 
+   // Explicit override via --fingerprint-memory (in GB).
+-  if (command_line->HasSwitch(switches::kFingerprintMemory)) {
++  if (command_line->HasSwitch(::switches::kFingerprintMemory)) {
+     std::string value =
+-        command_line->GetSwitchValueASCII(switches::kFingerprintMemory);
++        command_line->GetSwitchValueASCII(::switches::kFingerprintMemory);
+     return static_cast<float>(std::stof(value));
+   }
+ 
+-  if (command_line->HasSwitch(switches::kFingerprint)) {
++  if (command_line->HasSwitch(::switches::kFingerprint)) {
+     std::string fingerprint_str =
+-        command_line->GetSwitchValueASCII(switches::kFingerprint);
++        command_line->GetSwitchValueASCII(::switches::kFingerprint);
+     // 64-bit seed so the macOS SoC index (seed % N) matches webgl_fingerprint.cc
+     // (which parses the seed via base::StringToUint64) for every seed value.
+     uint64_t fingerprint = std::stoull(fingerprint_str);
+@@ -36,7 +36,7 @@
+     // the identical two-level selection over the same profile table so the
+     // whole (SoC, cpu, memory) triple stays a real, self-consistent device.
+     if (base::ToLowerASCII(command_line->GetSwitchValueASCII(
+-            switches::kFingerprintPlatform)) == "macos") {
++            ::switches::kFingerprintPlatform)) == "macos") {
+       using ungoogled::fingerprint::kMacOSDeviceProfiles;
+       size_t n = std::size(kMacOSDeviceProfiles);
+       const auto& profile = kMacOSDeviceProfiles[fingerprint % n];
+--- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
++++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+@@ -32,6 +32,7 @@
+ #include <limits>
+ #include <memory>
+ #include <utility>
++#include <vector>
+ 
+ #include "base/auto_reset.h"
+ #include "base/command_line.h"
+@@ -137,6 +138,9 @@
+ #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+ #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ #include "third_party/blink/renderer/platform/wtf/functional.h"
++#include "third_party/skia/include/core/SkData.h"
++#include "third_party/skia/include/core/SkImage.h"
++#include "third_party/skia/include/core/SkImageInfo.h"
+ #include "ui/accessibility/accessibility_features.h"
+ #include "ui/base/resource/resource_scale_factor.h"
+ #include "ui/gfx/geometry/rect_conversions.h"
+@@ -1487,9 +1491,9 @@
+ 
+     // 添加指纹保护：在创建 ImageDataBuffer 之前修改像素数据副本
+     const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-    if (command_line->HasSwitch(switches::kFingerprint) &&
+-        (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+-         command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
++    if (command_line->HasSwitch(::switches::kFingerprint) &&
++        (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
++         command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
+ 
+       // 获取图像的像素数据进行修改（创建完全独立的副本）
+       SkImageInfo image_info = SkImageInfo::Make(
+@@ -1502,7 +1506,7 @@
+       size_t row_bytes = image_info.minRowBytes();
+       size_t buffer_size = image_info.computeMinByteSize();
+ 
+-      if (buffer_size > 0 && buffer_size <= partition_alloc::MaxDirectMapped()) {
++      if (buffer_size > 0 && buffer_size <= static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
+         std::vector<uint8_t> pixel_buffer(buffer_size);
+ 
+         // 从原始图像读取像素数据到我们的副本中
+--- a/third_party/blink/renderer/core/timezone/timezone_controller.cc
++++ b/third_party/blink/renderer/core/timezone/timezone_controller.cc
+@@ -65,8 +65,8 @@
+ 
+ String GetCurrentTimezoneId() {
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprintTimezone)) {
+-    std::string timezone_str = command_line->GetSwitchValueASCII(switches::kFingerprintTimezone);
++  if (command_line->HasSwitch(::switches::kFingerprintTimezone)) {
++    std::string timezone_str = command_line->GetSwitchValueASCII(::switches::kFingerprintTimezone);
+     if (!timezone_str.empty()) {
+       return String::FromUtf8(timezone_str);
+     }
+@@ -111,8 +111,8 @@
+ 
+   // Apply --timezone parameter at startup
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprintTimezone)) {
+-    std::string timezone_str = command_line->GetSwitchValueASCII(switches::kFingerprintTimezone);
++  if (command_line->HasSwitch(::switches::kFingerprintTimezone)) {
++    std::string timezone_str = command_line->GetSwitchValueASCII(::switches::kFingerprintTimezone);
+     if (!timezone_str.empty()) {
+       SetIcuTimeZoneAndNotifyV8(String::FromUtf8(timezone_str));
+     }
+@@ -245,8 +245,8 @@
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+   String actual_timezone_id;
+ 
+-  if (command_line->HasSwitch(switches::kFingerprintTimezone)) {
+-    std::string timezone_str = command_line->GetSwitchValueASCII(switches::kFingerprintTimezone);
++  if (command_line->HasSwitch(::switches::kFingerprintTimezone)) {
++    std::string timezone_str = command_line->GetSwitchValueASCII(::switches::kFingerprintTimezone);
+     if (!timezone_str.empty()) {
+       actual_timezone_id = String::FromUtf8(timezone_str);
+     } else {
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+@@ -1524,9 +1524,9 @@
+     }
+ 
+     const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-    if (read_pixels_successful && command_line->HasSwitch(switches::kFingerprint) &&
+-        (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+-         command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
++    if (read_pixels_successful && command_line->HasSwitch(::switches::kFingerprint) &&
++        (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
++         command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
+       StaticBitmapImage::ShuffleSubchannelColorData(image_data_pixmap.addr(), image_data_pixmap.info(), sx, sy);
+     }
+   }
+@@ -2270,11 +2270,11 @@
+ 
+   // Scale text metrics if enabled
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprint) &&
+-      (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+-       command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
++  if (command_line->HasSwitch(::switches::kFingerprint) &&
++      (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
++       command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
+     const std::string noise_key =
+-        command_line->GetSwitchValueASCII(switches::kFingerprint) +
++        command_line->GetSwitchValueASCII(::switches::kFingerprint) +
+         "clientrects_noise_x";
+     const uint32_t hash_x = std::hash<std::string>{}(noise_key);
+     const double noise_x = (hash_x / 4294967295.0 - 0.5) * 0.00001;
+--- a/third_party/blink/renderer/modules/webaudio/offline_audio_context.cc
++++ b/third_party/blink/renderer/modules/webaudio/offline_audio_context.cc
+@@ -195,13 +195,13 @@
+ void ApplySeededGain(AudioBuffer* buffer) {
+   const base::CommandLine* command_line =
+       base::CommandLine::ForCurrentProcess();
+-  if (!command_line->HasSwitch(switches::kFingerprint) ||
+-      command_line->GetSwitchValueASCII(switches::kDisableSpoofing)
++  if (!command_line->HasSwitch(::switches::kFingerprint) ||
++      command_line->GetSwitchValueASCII(::switches::kDisableSpoofing)
+               .find("audio") != std::string::npos) {
+     return;
+   }
+   const uint32_t hash = base::PersistentHash(
+-      command_line->GetSwitchValueASCII(switches::kFingerprint) + "audio");
++      command_line->GetSwitchValueASCII(::switches::kFingerprint) + "audio");
+   const double gain = 1.0 + (static_cast<double>(hash % 20001) - 10000.0) * 1e-9;
+   for (unsigned i = 0; i < buffer->numberOfChannels(); ++i) {
+     for (float& sample : buffer->getChannelData(i)->AsSpan()) {
+--- a/third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc
+@@ -90,19 +90,19 @@
+ const WebGLConfig* GetActiveWebGLConfig() {
+   const base::CommandLine* command_line =
+       base::CommandLine::ForCurrentProcess();
+-  if (!command_line->HasSwitch(switches::kFingerprint)) {
++  if (!command_line->HasSwitch(::switches::kFingerprint)) {
+     return nullptr;
+   }
+-  if (command_line->HasSwitch(switches::kDisableSpoofing) &&
+-      command_line->GetSwitchValueASCII(switches::kDisableSpoofing)
++  if (command_line->HasSwitch(::switches::kDisableSpoofing) &&
++      command_line->GetSwitchValueASCII(::switches::kDisableSpoofing)
+               .find("gpu") != std::string::npos) {
+     return nullptr;
+   }
+ 
+   std::string platform = "windows";
+-  if (command_line->HasSwitch(switches::kFingerprintPlatform)) {
++  if (command_line->HasSwitch(::switches::kFingerprintPlatform)) {
+     platform = base::ToLowerASCII(
+-        command_line->GetSwitchValueASCII(switches::kFingerprintPlatform));
++        command_line->GetSwitchValueASCII(::switches::kFingerprintPlatform));
+   }
+ 
+   base::span<const WebGLConfig> configs;
+@@ -117,11 +117,11 @@
+ 
+   uint64_t seed = 0;
+   base::StringToUint64(
+-      command_line->GetSwitchValueASCII(switches::kFingerprint), &seed);
+-  if (command_line->HasSwitch(switches::kFingerprintGpuRenderer)) {
++      command_line->GetSwitchValueASCII(::switches::kFingerprint), &seed);
++  if (command_line->HasSwitch(::switches::kFingerprintGpuRenderer)) {
+     const WebGLConfig* named = ConfigForRenderer(
+         configs,
+-        command_line->GetSwitchValueASCII(switches::kFingerprintGpuRenderer),
++        command_line->GetSwitchValueASCII(::switches::kFingerprintGpuRenderer),
+         seed);
+     if (named) {
+       return named;
+@@ -213,7 +213,7 @@
+   }
+   const std::string named =
+       base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+-          switches::kFingerprintGpuRenderer);
++          ::switches::kFingerprintGpuRenderer);
+   return named.empty() ? std::string(RendererOf(*config)) : named;
+ }
+ 
+@@ -237,8 +237,8 @@
+   const base::CommandLine* command_line =
+       base::CommandLine::ForCurrentProcess();
+   const char* name = pname == kUnmaskedVendorWebgl
+-                         ? switches::kFingerprintGpuVendor
+-                         : switches::kFingerprintGpuRenderer;
++                         ? ::switches::kFingerprintGpuVendor
++                         : ::switches::kFingerprintGpuRenderer;
+   if (IsWebGLFingerprintEnabled() && command_line->HasSwitch(name)) {
+     *out = WebGLAny(script_state,
+                     String::FromUtf8(command_line->GetSwitchValueASCII(name)));
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -5553,9 +5553,9 @@
+ 
+     // 添加指纹保护：修改已读取的像素数据
+     const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-    if (command_line->HasSwitch(switches::kFingerprint) &&
+-        (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+-         command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
++    if (command_line->HasSwitch(::switches::kFingerprint) &&
++        (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
++         command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
+       // 构建 SkImageInfo 来描述像素格式
+       SkColorType color_type;
+       SkAlphaType alpha_type = kUnpremul_SkAlphaType;
+--- a/third_party/blink/renderer/platform/fonts/font_cache.cc
++++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
+@@ -288,10 +288,10 @@
+ 
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+   // 字体指纹处理逻辑 - 不应用于最后手段字体
+-  if (command_line->HasSwitch(switches::kFingerprint) &&
+-      (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+-       command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("font") == std::string::npos) &&
+-      creation_params.CreationType() == kCreateFontByFamily &&
++  if (command_line->HasSwitch(::switches::kFingerprint) &&
++      (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
++       command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("font") == std::string::npos) &&
++      creation_params.CreationType() == FontFaceCreationType::kFamily &&
+       alternate_font_name != AlternateFontName::kLastResort) {
+ 
+     const std::string requested_family = creation_params.Family().Utf8();
+@@ -315,7 +315,7 @@
+ #endif
+ 
+ 
+-    std::string spoofed_platform = command_line->GetSwitchValueASCII(switches::kFingerprintPlatform);
++    std::string spoofed_platform = command_line->GetSwitchValueASCII(::switches::kFingerprintPlatform);
+     if (spoofed_platform.empty()) {
+       spoofed_platform = current_os;
+     }
+@@ -323,7 +323,7 @@
+     std::vector<std::string> current_os_fonts = GetPlatformFonts(current_os);
+     std::vector<std::string> platform_fonts = GetPlatformFonts(spoofed_platform);
+ 
+-    std::string fingerprint = command_line->GetSwitchValueASCII(switches::kFingerprint);
++    std::string fingerprint = command_line->GetSwitchValueASCII(::switches::kFingerprint);
+     uint32_t hash = std::hash<std::string>{}(fingerprint + requested_family);
+ 
+     if (spoofed_platform != current_os) {
+--- a/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
++++ b/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
+@@ -154,9 +154,9 @@
+                                   const double& quality,
+                                   Vector<unsigned char>* encoded_image) const {
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprint) &&
+-      (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+-       command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
++  if (command_line->HasSwitch(::switches::kFingerprint) &&
++      (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
++       command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
+     // shuffle subchannel color data within the pixmap
+     StaticBitmapImage::ShuffleSubchannelColorData(pixmap_.writable_addr(), pixmap_.info(), 0, 0);
+   }
+--- a/third_party/blink/renderer/platform/graphics/static_bitmap_image.cc
++++ b/third_party/blink/renderer/platform/graphics/static_bitmap_image.cc
+@@ -139,10 +139,10 @@
+ 
+   std::string seed_str = "0";
+   const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(switches::kFingerprint) &&
+-      (!command_line->HasSwitch(switches::kDisableSpoofing) ||
+-       command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
+-      seed_str = command_line->GetSwitchValueASCII(switches::kFingerprint);
++  if (command_line->HasSwitch(::switches::kFingerprint) &&
++      (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
++       command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
++      seed_str = command_line->GetSwitchValueASCII(::switches::kFingerprint);
+   }
+ 
+   auto colorType = info.colorType();

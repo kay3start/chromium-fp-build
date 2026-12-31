@@ -115,7 +115,6 @@ extra/fingerprint/003-audio-fingerprint.patch
 extra/fingerprint/005-hardware-concurrency-fingerprint.patch
 extra/fingerprint/006-gpu-info.patch
 extra/fingerprint/007-font-fingerprint.patch
-extra/fingerprint/008-shadow-root.patch
 extra/fingerprint/009-webdriver.patch
 extra/fingerprint/010-headless.patch
 extra/fingerprint/012-canvas-get-image-data.patch
@@ -133,3 +132,4 @@ extra/fingerprint/025-switches-inline-constexpr.patch
 extra/local/026-claimed-screen.patch
 extra/local/027-gpu-by-name.patch
 extra/local/028-webgpu-same-card.patch
+extra/local/029-names-of-159.patch
