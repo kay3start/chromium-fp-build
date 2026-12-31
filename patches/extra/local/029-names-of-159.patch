@@ -3,6 +3,8 @@ What the 150 patches name differently on Chromium 159:
 - partition_alloc::MaxDirectMapped() is gone; the 2 GB limit is written out
 - timezone_controller.cc includes blink/public/common/switches.h, so inside
   namespace blink "switches::" is blink::switches: ours are ::switches::
+- LayoutObject::Style() returns a reference
+- the canvas noise takes no offset any more: it goes over all the pixels given
 - headers that used to arrive through others are included by name
 --- a/components/embedder_support/user_agent_utils.cc
 +++ b/components/embedder_support/user_agent_utils.cc
@@ -153,6 +155,20 @@ What the 150 patches name differently on Chromium 159:
      std::string combined_y = seed_str + "offset_y";
 --- a/third_party/blink/renderer/core/dom/element.cc
 +++ b/third_party/blink/renderer/core/dom/element.cc
+@@ -3510,11 +3510,11 @@
+ }
+ 
+ bool Element::ShouldSkipClientRectsOffset() const {
+-  if (!GetLayoutObject() || !GetLayoutObject()->Style()) {
++  if (!GetLayoutObject()) {
+     return false;
+   }
+ 
+-  const ComputedStyle& style = *GetLayoutObject()->Style();
++  const ComputedStyle& style = GetLayoutObject()->Style();
+ 
+   // 检查是否为绝对定位
+   if (style.GetPosition() != EPosition::kAbsolute) {
 @@ -3543,9 +3543,9 @@
                                                       *element_layout_object);
    }
@@ -345,6 +361,15 @@ What the 150 patches name differently on Chromium 159:
          std::vector<uint8_t> pixel_buffer(buffer_size);
  
          // 从原始图像读取像素数据到我们的副本中
+@@ -1511,7 +1515,7 @@
+ 
+           // 对副本应用指纹保护修改（不影响原始数据）
+           StaticBitmapImage::ShuffleSubchannelColorData(
+-              pixel_buffer.data(), image_info, 0, 0);
++              pixel_buffer.data(), image_info);
+ 
+           // 用修改后的像素数据创建完全新的图像对象
+           sk_sp<SkData> modified_data = SkData::MakeWithCopy(pixel_buffer.data(), buffer_size);
 --- a/third_party/blink/renderer/core/timezone/timezone_controller.cc
 +++ b/third_party/blink/renderer/core/timezone/timezone_controller.cc
 @@ -65,8 +65,8 @@
@@ -382,19 +407,21 @@ What the 150 patches name differently on Chromium 159:
      } else {
 --- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
 +++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
-@@ -1524,9 +1524,9 @@
+@@ -1524,10 +1524,10 @@
      }
  
      const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
 -    if (read_pixels_successful && command_line->HasSwitch(switches::kFingerprint) &&
 -        (!command_line->HasSwitch(switches::kDisableSpoofing) ||
 -         command_line->GetSwitchValueASCII(switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
+-      StaticBitmapImage::ShuffleSubchannelColorData(image_data_pixmap.addr(), image_data_pixmap.info(), sx, sy);
 +    if (read_pixels_successful && command_line->HasSwitch(::switches::kFingerprint) &&
 +        (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
 +         command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
-       StaticBitmapImage::ShuffleSubchannelColorData(image_data_pixmap.addr(), image_data_pixmap.info(), sx, sy);
++      StaticBitmapImage::ShuffleSubchannelColorData(image_data_pixmap.addr(), image_data_pixmap.info());
      }
    }
+ 
 @@ -2270,11 +2270,11 @@
  
    // Scale text metrics if enabled
@@ -507,6 +534,15 @@ What the 150 patches name differently on Chromium 159:
        // 构建 SkImageInfo 来描述像素格式
        SkColorType color_type;
        SkAlphaType alpha_type = kUnpremul_SkAlphaType;
+@@ -5575,7 +5575,7 @@
+       SkImageInfo image_info = SkImageInfo::Make(width, height, color_type, alpha_type);
+ 
+       // 调用指纹保护函数修改已读取的像素数据
+-      StaticBitmapImage::ShuffleSubchannelColorData(data, image_info, 0, 0);
++      StaticBitmapImage::ShuffleSubchannelColorData(data, image_info);
+     }
+   }
+ }
 --- a/third_party/blink/renderer/platform/fonts/font_cache.cc
 +++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
 @@ -288,10 +288,10 @@
@@ -544,7 +580,7 @@ What the 150 patches name differently on Chromium 159:
      if (spoofed_platform != current_os) {
 --- a/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
 +++ b/third_party/blink/renderer/platform/graphics/image_data_buffer.cc
-@@ -154,9 +154,9 @@
+@@ -154,11 +154,11 @@
                                    const double& quality,
                                    Vector<unsigned char>* encoded_image) const {
    const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
@@ -555,8 +591,11 @@ What the 150 patches name differently on Chromium 159:
 +      (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
 +       command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
      // shuffle subchannel color data within the pixmap
-     StaticBitmapImage::ShuffleSubchannelColorData(pixmap_.writable_addr(), pixmap_.info(), 0, 0);
+-    StaticBitmapImage::ShuffleSubchannelColorData(pixmap_.writable_addr(), pixmap_.info(), 0, 0);
++    StaticBitmapImage::ShuffleSubchannelColorData(pixmap_.writable_addr(), pixmap_.info());
    }
+   std::optional<skhdr::Metadata> hdr_metadata =
+       ImageEncoderUtils::ToSkHdrMetadata(hdr_metadata_);
 --- a/third_party/blink/renderer/platform/graphics/static_bitmap_image.cc
 +++ b/third_party/blink/renderer/platform/graphics/static_bitmap_image.cc
 @@ -139,10 +139,10 @@
