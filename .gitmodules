@@ -1,0 +1,4 @@
+[submodule "ungoogled-chromium"]
+	path = ungoogled-chromium
+	url = ../chromium-fp-build.git
+	branch = core
