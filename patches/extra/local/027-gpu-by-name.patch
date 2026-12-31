@@ -1,0 +1,134 @@
+--- a/components/ungoogled/ungoogled_switches.h
++++ b/components/ungoogled/ungoogled_switches.h
+@@ -60,6 +60,11 @@
+ // Specify the device model (reserved, mainly for Apple devices)
+ inline constexpr char kFingerprintDevice[] = "fingerprint-device";
+ 
++// Specify the graphics card (WEBGL_debug_renderer_info strings). The other WebGL
++// parameters then come from a real card of the same model, else the same make.
++inline constexpr char kFingerprintGpuVendor[] = "fingerprint-gpu-vendor";
++inline constexpr char kFingerprintGpuRenderer[] = "fingerprint-gpu-renderer";
++
+ }  // namespace switches
+ 
+ #endif  // THIRD_PARTY_UNGOOGLED_FINGERPRINTING_SWITCHES_H_
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -3884,6 +3884,8 @@
+       switches::kFingerprintTimezone,
+       switches::kFingerprintMemory,
+       switches::kFingerprintDevice,
++      switches::kFingerprintGpuVendor,
++      switches::kFingerprintGpuRenderer,
+       switches::kForceDeviceScaleFactor,
+       switches::kForceDisplayColorProfile,
+       switches::kForceHighContrast,
+--- a/third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc
+@@ -4,6 +4,8 @@
+ 
+ #include <array>
+ #include <string>
++#include <string_view>
++#include <vector>
+ 
+ #include "base/command_line.h"
+ #include "base/containers/span.h"
+@@ -24,6 +26,64 @@
+ using ungoogled::fingerprint::WebGLConfig;
+ using ungoogled::fingerprint::WebGLParamSet;
+ 
++// The UNMASKED_RENDERER_WEBGL string of a config.
++std::string_view RendererOf(const WebGLConfig& config) {
++  for (const auto& e : config.gl1.str) {
++    if (e.pname == 0x9246) {
++      return e.value;
++    }
++  }
++  return std::string_view();
++}
++
++// "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 ...)" without
++// the device id some renderer strings carry and others do not.
++std::string WithoutDeviceId(std::string_view renderer) {
++  std::string out(renderer);
++  const size_t from = out.find(" (0x");
++  if (from == std::string::npos) {
++    return out;
++  }
++  const size_t to = out.find(')', from);
++  if (to != std::string::npos) {
++    out.erase(from, to - from + 1);
++  }
++  return out;
++}
++
++// "NVIDIA" of "ANGLE (NVIDIA, NVIDIA GeForce ...".
++std::string_view MakeOf(std::string_view renderer) {
++  constexpr std::string_view kPrefix = "ANGLE (";
++  const size_t comma = renderer.find(',');
++  if (!renderer.starts_with(kPrefix) || comma == std::string_view::npos) {
++    return std::string_view();
++  }
++  return renderer.substr(kPrefix.size(), comma - kPrefix.size());
++}
++
++// The config for the card named by --fingerprint-gpu-renderer: the same card,
++// else (by |seed|) one of the same make, so that the limits and precisions a
++// page reads fit the name it reads. nullptr = no card of that make here.
++const WebGLConfig* ConfigForRenderer(base::span<const WebGLConfig> configs,
++                                     std::string_view wanted,
++                                     uint64_t seed) {
++  const std::string model = WithoutDeviceId(wanted);
++  const std::string_view make = MakeOf(wanted);
++  std::vector<const WebGLConfig*> same_make;
++  for (const WebGLConfig& config : configs) {
++    const std::string_view renderer = RendererOf(config);
++    if (WithoutDeviceId(renderer) == model) {
++      return &config;
++    }
++    if (!make.empty() && MakeOf(renderer) == make) {
++      same_make.push_back(&config);
++    }
++  }
++  return same_make.empty()
++             ? nullptr
++             : same_make[static_cast<size_t>(seed % same_make.size())];
++}
++
+ // Returns the active per-device config, or nullptr when WebGL spoofing is off
+ // for this process (no --fingerprint, disabled via --disable-spoofing=gpu, or a
+ // platform with no config data such as linux).
+@@ -58,6 +118,15 @@
+   uint64_t seed = 0;
+   base::StringToUint64(
+       command_line->GetSwitchValueASCII(switches::kFingerprint), &seed);
++  if (command_line->HasSwitch(switches::kFingerprintGpuRenderer)) {
++    const WebGLConfig* named = ConfigForRenderer(
++        configs,
++        command_line->GetSwitchValueASCII(switches::kFingerprintGpuRenderer),
++        seed);
++    if (named) {
++      return named;
++    }
++  }
+   return &configs[static_cast<size_t>(seed % configs.size())];
+ }
+ 
+@@ -154,6 +223,16 @@
+                                   unsigned pname,
+                                   bool is_webgl2,
+                                   ScriptValue* out) {
++  const base::CommandLine* command_line =
++      base::CommandLine::ForCurrentProcess();
++  const char* name = pname == kUnmaskedVendorWebgl
++                         ? switches::kFingerprintGpuVendor
++                         : switches::kFingerprintGpuRenderer;
++  if (IsWebGLFingerprintEnabled() && command_line->HasSwitch(name)) {
++    *out = WebGLAny(script_state,
++                    String::FromUtf8(command_line->GetSwitchValueASCII(name)));
++    return true;
++  }
+   return LookupWebGLParameter(script_state, pname, is_webgl2, out);
+ }
+ 

@@ -131,3 +131,6 @@ extra/fingerprint/022-canvas-noise-per-channel.patch
 extra/fingerprint/023-canvas-noise-idempotent.patch
 extra/fingerprint/024-canvas-noise-opaque-only.patch
 extra/fingerprint/025-switches-inline-constexpr.patch
+
+extra/local/026-claimed-screen.patch
+extra/local/027-gpu-by-name.patch

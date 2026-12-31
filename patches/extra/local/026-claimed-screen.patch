@@ -1,0 +1,83 @@
+--- a/ui/display/display_util.cc
++++ b/ui/display/display_util.cc
+@@ -4,7 +4,12 @@
+ 
+ #include "ui/display/display_util.h"
+ 
++#include <algorithm>
++#include <string>
++
++#include "base/command_line.h"
+ #include "base/notreached.h"
++#include "base/strings/string_number_conversions.h"
+ #include "build/build_config.h"
+ #include "ui/display/display.h"
+ #include "ui/display/screen.h"
+@@ -12,6 +17,58 @@
+ 
+ namespace display {
+ 
++namespace {
++
++// --fingerprint-screen-width / --fingerprint-screen-height (DIP): the screen
++// pages see. Applied here, where a monitor becomes the ScreenInfo every
++// renderer gets, so screen.*, the device-width / device-height media queries
++// and getScreenDetails() all agree. The strip the system keeps for itself
++// follows --fingerprint-platform: a taskbar at the bottom on Windows (48, or
++// --fingerprint-taskbar-height), the menu bar and the Dock on macOS.
++void ApplyClaimedScreen(ScreenInfo* screen_info) {
++  const base::CommandLine* command_line =
++      base::CommandLine::ForCurrentProcess();
++  int width = 0;
++  int height = 0;
++  if (!base::StringToInt(
++          command_line->GetSwitchValueASCII("fingerprint-screen-width"),
++          &width) ||
++      !base::StringToInt(
++          command_line->GetSwitchValueASCII("fingerprint-screen-height"),
++          &height) ||
++      width <= 0 || height <= 0) {
++    return;
++  }
++
++  int top = 0;
++  int bottom = 48;
++  const std::string platform =
++      command_line->GetSwitchValueASCII("fingerprint-platform");
++  if (platform == "macos") {
++    top = 25;
++    bottom = 70;
++  } else {
++    if (platform == "linux") {
++      bottom = 0;
++    }
++    int taskbar = 0;
++    if (base::StringToInt(
++            command_line->GetSwitchValueASCII("fingerprint-taskbar-height"),
++            &taskbar) &&
++        taskbar >= 0) {
++      bottom = taskbar;
++    }
++  }
++
++  const gfx::Point origin = screen_info->rect.origin();
++  screen_info->rect = gfx::Rect(origin.x(), origin.y(), width, height);
++  screen_info->available_rect =
++      gfx::Rect(origin.x(), origin.y() + top, width,
++                std::max(0, height - top - bottom));
++}
++
++}  // namespace
++
+ // static
+ void DisplayUtil::DisplayToScreenInfo(ScreenInfo* screen_info,
+                                       const Display& display) {
+@@ -58,6 +115,8 @@
+   screen_info->display_frequency = display.display_frequency();
+   screen_info->display_id = display.id();
+   screen_info->label = display.label();
++
++  ApplyClaimedScreen(screen_info);
+ }
+ 
+ // static
