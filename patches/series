@@ -135,3 +135,4 @@ extra/local/028-webgpu-same-card.patch
 extra/local/029-names-of-159.patch
 extra/local/030-same-answer-everywhere.patch
 extra/local/031-text-as-it-is.patch
+extra/local/032-edges-of-this-screen.patch

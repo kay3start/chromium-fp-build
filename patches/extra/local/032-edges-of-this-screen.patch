@@ -1,0 +1,89 @@
+A claimed screen keeps the edges of this computer
+
+The menu bar was always 25 high and the Dock always at the bottom. macOS 26 has
+a menu bar of 30, and a Dock may stand at a side: with the very size of the real
+screen claimed, a page already saw a desktop this system does not draw.
+
+--- a/ui/display/display_util.cc
++++ b/ui/display/display_util.cc
+@@ -21,9 +21,11 @@
+ // --fingerprint-screen-width / --fingerprint-screen-height (DIP): the screen
+ // pages see. Applied here, where a monitor becomes the ScreenInfo every
+ // renderer gets, so screen.*, the device-width / device-height media queries
+-// and getScreenDetails() all agree. The strip the system keeps for itself
+-// follows --fingerprint-platform: a taskbar at the bottom on Windows (48, or
+-// --fingerprint-taskbar-height), the menu bar and the Dock on macOS.
++// and getScreenDetails() all agree. What the system keeps for itself at the
++// edges (menu bar, Dock, taskbar) stays as it is on this computer: its height
++// follows the version of the system, its side is the user's choice. Only for
++// another system than this one, or with --fingerprint-taskbar-height, it is
++// made up: a taskbar at the bottom (48), or the menu bar and the Dock.
+ void ApplyClaimedScreen(ScreenInfo* screen_info) {
+   const base::CommandLine* command_line =
+       base::CommandLine::ForCurrentProcess();
+@@ -39,31 +41,48 @@
+     return;
+   }
+ 
+-  int top = 0;
+-  int bottom = 48;
++#if BUILDFLAG(IS_WIN)
++  constexpr char kThisSystem[] = "windows";
++#elif BUILDFLAG(IS_MAC)
++  constexpr char kThisSystem[] = "macos";
++#else
++  constexpr char kThisSystem[] = "linux";
++#endif
+   const std::string platform =
+       command_line->GetSwitchValueASCII("fingerprint-platform");
+-  if (platform == "macos") {
+-    top = 25;
+-    bottom = 70;
+-  } else {
+-    if (platform == "linux") {
+-      bottom = 0;
+-    }
+-    int taskbar = 0;
+-    if (base::StringToInt(
++  const gfx::Rect real = screen_info->rect;
++  const gfx::Rect real_available = screen_info->available_rect;
++  int left = std::max(0, real_available.x() - real.x());
++  int top = std::max(0, real_available.y() - real.y());
++  int right = std::max(0, real.right() - real_available.right());
++  int bottom = std::max(0, real.bottom() - real_available.bottom());
++
++  int taskbar = -1;
++  if (platform != "macos") {
++    if (!base::StringToInt(
+             command_line->GetSwitchValueASCII("fingerprint-taskbar-height"),
+-            &taskbar) &&
+-        taskbar >= 0) {
++            &taskbar) ||
++        taskbar < 0) {
++      taskbar = -1;
++    }
++  }
++  const bool other_system = !platform.empty() && platform != kThisSystem;
++  // nothing at any edge: no desktop to ask (headless), not an auto-hidden bar
++  const bool unknown = left + top + right + bottom == 0;
++  if (other_system || unknown || taskbar >= 0) {
++    left = right = 0;
++    top = platform == "macos" ? 25 : 0;
++    bottom = platform == "macos" ? 70 : platform == "linux" ? 0 : 48;
++    if (taskbar >= 0) {
+       bottom = taskbar;
+     }
+   }
+ 
+-  const gfx::Point origin = screen_info->rect.origin();
++  const gfx::Point origin = real.origin();
+   screen_info->rect = gfx::Rect(origin.x(), origin.y(), width, height);
+-  screen_info->available_rect =
+-      gfx::Rect(origin.x(), origin.y() + top, width,
+-                std::max(0, height - top - bottom));
++  screen_info->available_rect = gfx::Rect(
++      origin.x() + left, origin.y() + top, std::max(0, width - left - right),
++      std::max(0, height - top - bottom));
+ }
+ 
+ }  // namespace
