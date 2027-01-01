@@ -78,7 +78,8 @@ async function read(name, bin, args = []) {
   try { const p = c.pages()[0] || (await c.newPage()); await p.goto(origin + "/"); await p.waitForTimeout(500); await p.goto(origin + "/again"); await p.waitForTimeout(800); const o = await p.evaluate(only, COMMON).catch(async (e) => ({ broken: e.message.slice(0, 300) })); o.http = headers.filter(([u]) => u === "/again").map(([, h]) => h)[0]; writeFileSync(`out/${name}.json`, JSON.stringify(o, null, 1)); return o; } finally { await c.close().catch(() => {}); }
 }
 const GPU = "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)";
-const nick = (seed, more = []) => [`--fingerprint=${seed}`, "--fingerprint-platform=windows", "--fingerprint-brand=Chrome", ...(process.env.NICK || "").split("|").filter(Boolean), "--fingerprint-hardware-concurrency=12", "--fingerprint-memory=8", "--timezone=Asia/Ho_Chi_Minh", "--fingerprint-screen-width=1600", "--fingerprint-screen-height=900", "--fingerprint-gpu-vendor=Google Inc. (NVIDIA)", `--fingerprint-gpu-renderer=${GPU}`, "--lang=vi", "--accept-lang=vi-VN,vi,en-US,en", ...more];
+// ONLY: another engine's own switches, split by |, {seed} where the seed goes
+const nick = (seed, more = []) => process.env.ONLY ? process.env.ONLY.replaceAll("{seed}", seed).split("|") : [`--fingerprint=${seed}`, "--fingerprint-platform=windows", "--fingerprint-brand=Chrome", ...(process.env.NICK || "").split("|").filter(Boolean), "--fingerprint-hardware-concurrency=12", "--fingerprint-memory=8", "--timezone=Asia/Ho_Chi_Minh", "--fingerprint-screen-width=1600", "--fingerprint-screen-height=900", "--fingerprint-gpu-vendor=Google Inc. (NVIDIA)", `--fingerprint-gpu-renderer=${GPU}`, "--lang=vi", "--accept-lang=vi-VN,vi,en-US,en", ...more];
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b); const diff = (a = [], b = []) => ({ missing: b.filter((x) => !a.includes(x)), extra: a.filter((x) => !b.includes(x)) });
 
 try {
