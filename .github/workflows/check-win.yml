@@ -34,6 +34,11 @@ jobs:
         env:
           NICK: ${{ contains(github.ref_name, 'nocanvas') && '--fingerprint-brand-version=159.0.8154.112|--disable-spoofing=canvas|--ignore-gpu-blocklist' || '' }}
         run: node check.mjs "$env:OURS" "C:\Program Files\Google\Chrome\Application\chrome.exe"
+      - name: Values a page can work out by itself
+        if: always()
+        env:
+          NICK: --disable-spoofing=audio,clientrects
+        run: node known.mjs "$env:OURS" "C:\Program Files\Google\Chrome\Application\chrome.exe"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
