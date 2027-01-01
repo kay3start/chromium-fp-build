@@ -15,16 +15,27 @@ import patches  # pylint: disable=wrong-import-position
 sys.path.pop(0)
 
 _OURS = Path(__file__).resolve().parent.parent / 'patches' / 'extra'
-_FONT = 'third_party/blink/renderer/platform/fonts/font_cache.cc'
+# patches a saved tree may lack: what shows that it does
+_LATER = (
+    ('029-names-of-159.patch', 'third_party/blink/renderer/platform/fonts/font_cache.cc', 'kCreateFontByFamily'),
+    ('030-same-answer-everywhere.patch', 'components/ungoogled/fingerprint_data.h', 'kChromeVersions'),
+)
 _IDL = 'third_party/blink/renderer/core/dom/element.idl'
 
 
 def fix(src, patch_bin=None):
     """Safe to run on any tree: does only what the tree still lacks."""
     src = Path(src)
-    if 'kCreateFontByFamily' in (src / _FONT).read_text(encoding='utf-8'):
-        patches.apply_patches([_OURS / 'local' / '029-names-of-159.patch'], src, patch_bin_path=patch_bin)
-        print('refit: 029-names-of-159 applied')
+    for name, file, old in _LATER:
+        if old in (src / file).read_text(encoding='utf-8'):
+            patches.apply_patches([_OURS / 'local' / name], src, patch_bin_path=patch_bin)
+            print('refit: applied', name)
+    # Without it a computer that has no graphics card has no WebGL either; a real Chrome draws it in software
+    args = src / 'out' / 'Default' / 'args.gn'
+    text = args.read_text(encoding='utf-8')
+    if 'enable_swiftshader=false' in text:
+        args.write_text(text.replace('enable_swiftshader=false', 'enable_swiftshader=true'), encoding='utf-8')
+        print('refit: software WebGL switched on')
     # An attribute no real Chrome has, on every element: a page could tell the engine by it
     idl = src / _IDL
     lines = idl.read_bytes().splitlines(keepends=True)
