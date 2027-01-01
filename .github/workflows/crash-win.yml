@@ -1,0 +1,33 @@
+name: crash-win
+on:
+  push:
+    tags: ['crash-win-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  crash:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          run-id: '52967506601'
+          github-token: ${{ github.token }}
+          name: chromium
+          path: dl
+      - name: Unpack
+        shell: pwsh
+        run: |
+          Get-ChildItem dl -Recurse | Select-Object Length, FullName | Format-Table -AutoSize | Out-String -Width 200
+          Get-ChildItem dl -Recurse -Filter *.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath app -Force }
+          $exe = (Get-ChildItem app -Recurse -Filter chrome.exe | Select-Object -First 1).FullName
+          "OURS=$exe" >> $env:GITHUB_ENV
+          (Get-Item $exe).VersionInfo | Format-List FileVersion, ProductName, CompanyName
+          Get-ChildItem (Split-Path $exe) | Select-Object Length, Name | Format-Table -AutoSize | Out-String -Width 160
+          (Get-Item "C:\Program Files\Google\Chrome\Application\chrome.exe").VersionInfo.FileVersion
+      - run: npm init -y; npm pkg set type=module; npm i --no-audit --no-fund playwright-core
+      - name: Which switch brings a page down
+        run: node crash.mjs "$env:OURS"
+        timeout-minutes: 15
