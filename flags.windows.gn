@@ -1,5 +1,5 @@
 chrome_pgo_phase=2
-enable_swiftshader=false
+enable_swiftshader=true
 ffmpeg_branding="Chrome"
 is_clang=true
 clang_version="23"
