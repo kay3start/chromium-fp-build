@@ -14,6 +14,9 @@ if [[ -f "$_root_dir/epoch_job_start.txt" ]]; then
   _remaining_time=$(( 360*60 - 60*60 - $(date +%s) + epoch_job_start ))
 fi
 
+# a finished tree may be built on: then this is not finished yet
+rm -f "$_root_dir/build_finished_$_target_cpu.log"
+
 cd "$_src_dir"
 
 echo $(date +%s) | tee -a "$_root_dir/build_times_$_target_cpu.log"
