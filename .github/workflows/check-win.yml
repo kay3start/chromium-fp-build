@@ -32,8 +32,16 @@ jobs:
       - run: npm init -y; npm pkg set type=module; npm i --no-audit --no-fund playwright-core
       - name: Check
         env:
-          NICK: ${{ contains(github.ref_name, 'nocanvas') && '--fingerprint-brand-version=159.0.8154.112|--disable-spoofing=canvas|--ignore-gpu-blocklist' || '' }}
+          NICK: ${{ contains(github.ref_name, 'nocanvas') && '--fingerprint-brand-version=159.0.8154.112|--disable-spoofing=canvas|--ignore-gpu-blocklist' || '--disable-spoofing=audio,clientrects' }}
         run: node check.mjs "$env:OURS" "C:\Program Files\Google\Chrome\Application\chrome.exe"
+      - name: What the public detector sites say (the runner is a virtual machine in a data centre - read nick next to plain and real)
+        if: always()
+        env:
+          HIDDEN: '0'
+          SITE: fp,pixel,scan,iphey,dabi
+        run: |
+          node sites.mjs out "real=C:\Program Files\Google\Chrome\Application\chrome.exe" "plain=$env:OURS"
+          node sites.mjs out "honest=$env:OURS|--fingerprint=991|--fingerprint-platform=windows|--fingerprint-brand=Chrome|--disable-spoofing=audio,clientrects,canvas,gpu" "nick=$env:OURS|--fingerprint=991|--fingerprint-platform=windows|--fingerprint-brand=Chrome|--disable-spoofing=audio,clientrects"
       - name: Values a page can work out by itself
         if: always()
         env:
