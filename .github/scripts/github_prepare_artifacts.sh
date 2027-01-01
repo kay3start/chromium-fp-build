@@ -22,6 +22,11 @@ if [[ -f "$_root_dir/build_finished_$_target_cpu.log" ]] ; then
 
   cd "$_src_dir"
 
+  # Not a browser for the links and files of other apps: those would open in a profile of someone else
+  for _key in CFBundleURLTypes CFBundleDocumentTypes; do
+    plutil -remove "$_key" out/Default/Chromium.app/Contents/Info.plist || true
+  done
+
   # Ad-hoc signature: no Apple Developer certificate here (an arm64 app must be signed to start at all)
   xattr -cs out/Default/Chromium.app
   codesign --force --deep --sign - out/Default/Chromium.app
