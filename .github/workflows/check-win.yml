@@ -1,0 +1,49 @@
+name: check-win
+on:
+  push:
+    tags: ['check-win-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          run-id: '52967506601'
+          github-token: ${{ github.token }}
+          name: chromium
+          path: dl
+      - name: Unpack
+        shell: pwsh
+        run: |
+          Get-ChildItem dl -Recurse | Select-Object Length, FullName | Format-Table -AutoSize | Out-String -Width 200
+          Get-ChildItem dl -Recurse -Filter *.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath app -Force }
+          $exe = (Get-ChildItem app -Recurse -Filter chrome.exe | Select-Object -First 1).FullName
+          "OURS=$exe" >> $env:GITHUB_ENV
+          (Get-Item $exe).VersionInfo | Format-List FileVersion, ProductName, CompanyName
+          Get-ChildItem (Split-Path $exe) | Select-Object Length, Name | Format-Table -AutoSize | Out-String -Width 160
+          (Get-Item "C:\Program Files\Google\Chrome\Application\chrome.exe").VersionInfo.FileVersion
+      - run: npm init -y; npm pkg set type=module; npm i --no-audit --no-fund playwright-core
+      - name: A real Chrome of the same version
+        run: |
+          npx --yes @puppeteer/browsers install chrome@159 --path cft
+          $cft = (Get-ChildItem cft -Recurse -Filter chrome.exe | Select-Object -First 1).FullName
+          "CFT=$cft" >> $env:GITHUB_ENV
+      - name: Check
+        run: node check.mjs "$env:OURS" "C:\Program Files\Google\Chrome\Application\chrome.exe"
+      - name: Check next to Chrome for Testing 159
+        if: always()
+        run: |
+          Rename-Item out out-chrome
+          node check.mjs "$env:OURS" "$env:CFT"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: check
+          path: |
+            out
+            out-chrome
