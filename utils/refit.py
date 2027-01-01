@@ -19,6 +19,7 @@ _OURS = Path(__file__).resolve().parent.parent / 'patches' / 'extra'
 _LATER = (
     ('029-names-of-159.patch', 'third_party/blink/renderer/platform/fonts/font_cache.cc', 'kCreateFontByFamily'),
     ('030-same-answer-everywhere.patch', 'components/ungoogled/fingerprint_data.h', 'kChromeVersions'),
+    ('031-text-as-it-is.patch', 'third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc', 'clientrects_noise_x'),
 )
 _IDL = 'third_party/blink/renderer/core/dom/element.idl'
 

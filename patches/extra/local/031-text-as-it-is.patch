@@ -1,0 +1,53 @@
+Text is measured as it is, and the fonts of the system are all there
+
+measureText() multiplied every number by about 0.000003 instead of 1.000003, so
+with --fingerprint a text of 356 pixels was 0.001 pixels wide. A width cannot
+tell two computers with the same font apart, so nothing is changed at all now.
+
+On its own system a nick lacked 2 % of the fonts, those the system comes with
+too; only fonts somebody added may be missing now.
+
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+@@ -2284,23 +2284,9 @@
+ }
+ 
+ TextMetrics* BaseRenderingContext2D::measureText(const String& text) {
+-  TextMetrics* text_metrics = MakeGarbageCollected<TextMetrics>(*shapeText(text));
+-
+-  // Scale text metrics if enabled
+-  const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+-  if (command_line->HasSwitch(::switches::kFingerprint) &&
+-      (!command_line->HasSwitch(::switches::kDisableSpoofing) ||
+-       command_line->GetSwitchValueASCII(::switches::kDisableSpoofing).find("canvas") == std::string::npos)) {
+-    const std::string noise_key =
+-        command_line->GetSwitchValueASCII(::switches::kFingerprint) +
+-        "clientrects_noise_x";
+-    const uint32_t hash_x = std::hash<std::string>{}(noise_key);
+-    const double noise_x = (hash_x / 4294967295.0 - 0.5) * 0.00001;
+-    if (text.length() > 0 && (HostAsOffscreenCanvas() || HostAsHTMLCanvasElement())) {
+-      text_metrics->Shuffle(noise_x);
+-    }
+-  }
+-  return text_metrics;
++  // As it is, for every nick: a width follows from the font alone, so it is the
++  // same on every computer that has the font, and a page can work it out.
++  return MakeGarbageCollected<TextMetrics>(*shapeText(text));
+ }
+ 
+ ShapedText* BaseRenderingContext2D::shapeText(const String& text) {
+--- a/third_party/blink/renderer/platform/fonts/font_cache.cc
++++ b/third_party/blink/renderer/platform/fonts/font_cache.cc
+@@ -347,7 +347,11 @@
+     } else {
+       // 系统相同，随机隐藏2%的字体以生成指纹
+       float probability = static_cast<float>(hash) / static_cast<float>(std::numeric_limits<uint32_t>::max());
+-      if (probability < 0.02) {
++      // never a font the system itself comes with: no computer lacks those
++      const bool comes_with_system =
++          std::find(platform_fonts.begin(), platform_fonts.end(),
++                    requested_family) != platform_fonts.end();
++      if (probability < 0.02 && !comes_with_system) {
+         return nullptr;
+       }
+     }
