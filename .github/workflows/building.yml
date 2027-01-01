@@ -47,13 +47,13 @@ jobs:
       - name: Get previous logs
         uses: actions/download-artifact@v8
         with:
-          run-id: '52967510587'
+          run-id: '53054093775'
           github-token: ${{ github.token }}
           name: github_build_logs_${{ inputs.arch }}
       - name: Download build
         uses: actions/download-artifact@v8
         with:
-          run-id: '52967510587'
+          run-id: '53054093775'
           github-token: ${{ github.token }}
           name: github_build_artifact_${{ inputs.arch }}
       - name: Setup Environment and Toolchain
