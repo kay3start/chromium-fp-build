@@ -27,7 +27,22 @@ jobs:
           (Get-Item $exe).VersionInfo | Format-List FileVersion, ProductName, CompanyName
           Get-ChildItem (Split-Path $exe) | Select-Object Length, Name | Format-Table -AutoSize | Out-String -Width 160
           (Get-Item "C:\Program Files\Google\Chrome\Application\chrome.exe").VersionInfo.FileVersion
-      - run: npm init -y; npm pkg set type=module; npm i --no-audit --no-fund playwright-core
-      - name: Which switch brings a page down
-        run: node crash.mjs "$env:OURS"
-        timeout-minutes: 15
+      - name: The instruction that brings the page down
+        timeout-minutes: 12
+        run: |
+          $cdb = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe" -ErrorAction SilentlyContinue).FullName
+          if (-not $cdb) { winget install --id Microsoft.WinDbg -e --accept-source-agreements --accept-package-agreements; $cdb = (Get-Command cdb*.exe | Select-Object -First 1).Source }
+          "cdb: $cdb"
+          $url = "file:///" + ((Get-Item crash.html).FullName -replace "\\", "/")
+          & $env:OURS --version
+          $p = Start-Process -FilePath $cdb -PassThru -NoNewWindow -RedirectStandardOutput cdb.txt -ArgumentList @("-o", "-G", "-cf", "crash.cdb", "`"$env:OURS`"", "--user-data-dir=$env:TEMP\prof", "--no-first-run", "--no-sandbox", "--fingerprint=123456789", "--enable-logging=stderr", $url)
+          if (-not $p.WaitForExit(240000)) { "timed out"; Stop-Process $p -Force; Get-Process chrome -ErrorAction SilentlyContinue | Stop-Process -Force }
+          Get-Content cdb.txt | Select-Object -Last 260
+      - name: The file it is in
+        if: always()
+        run: Copy-Item (Get-ChildItem app -Recurse -Filter chrome.dll | Select-Object -First 1).FullName chrome.dll; (Get-Item chrome.dll).Length
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cdb
+          path: cdb.txt

@@ -1,0 +1,7 @@
+sxe -c ".echo ===AV; .exr -1; .ecxr; r; kn 24; ub @rip L60; u @rip L12; lm vm chrome; q" av
+sxe -c ".echo ===ILL; .exr -1; .ecxr; r; kn 24; ub @rip L60; u @rip L12; lm vm chrome; q" ii
+sxe -c ".echo ===FASTFAIL; .exr -1; .ecxr; r; kn 24; ub @rip L60; u @rip L12; lm vm chrome; q" 0xc0000409
+sxe -c ".echo ===STACK; .exr -1; r; kn 24; q" 0xc00000fd
+sxn ibp
+sxe -c ".echo ===BP; .exr -1; .ecxr; r; kn 24; ub @rip L60; u @rip L12; lm vm chrome; q" bpe
+g
