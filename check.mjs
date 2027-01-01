@@ -64,7 +64,7 @@ async function read(name, bin, args = []) {
   try { const p = c.pages()[0] || (await c.newPage()); await p.goto(origin + "/"); await p.waitForTimeout(500); await p.goto(origin + "/again"); await p.waitForTimeout(800); const o = await p.evaluate(only, COMMON).catch(async (e) => ({ broken: e.message.slice(0, 300) })); o.http = headers.filter(([u]) => u === "/again").map(([, h]) => h)[0]; writeFileSync(`out/${name}.json`, JSON.stringify(o, null, 1)); return o; } finally { await c.close().catch(() => {}); }
 }
 const GPU = "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)";
-const nick = (seed, more = []) => [`--fingerprint=${seed}`, "--fingerprint-platform=windows", "--fingerprint-brand=Chrome", "--fingerprint-hardware-concurrency=12", "--fingerprint-memory=8", "--timezone=Asia/Ho_Chi_Minh", "--fingerprint-screen-width=1600", "--fingerprint-screen-height=900", "--fingerprint-gpu-vendor=Google Inc. (NVIDIA)", `--fingerprint-gpu-renderer=${GPU}`, "--lang=vi", "--accept-lang=vi-VN,vi,en-US,en", ...more];
+const nick = (seed, more = []) => [`--fingerprint=${seed}`, "--fingerprint-platform=windows", "--fingerprint-brand=Chrome", ...(process.env.NICK || "").split("|").filter(Boolean), "--fingerprint-hardware-concurrency=12", "--fingerprint-memory=8", "--timezone=Asia/Ho_Chi_Minh", "--fingerprint-screen-width=1600", "--fingerprint-screen-height=900", "--fingerprint-gpu-vendor=Google Inc. (NVIDIA)", `--fingerprint-gpu-renderer=${GPU}`, "--lang=vi", "--accept-lang=vi-VN,vi,en-US,en", ...more];
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b); const diff = (a = [], b = []) => ({ missing: b.filter((x) => !a.includes(x)), extra: a.filter((x) => !b.includes(x)) });
 
 try {
@@ -77,6 +77,10 @@ try {
   say(eq(Object.keys(P.http || {}), Object.keys(R.http || {})) ? true : null, "http header names and order", { ours: Object.keys(P.http || {}).join(), real: Object.keys(R.http || {}).join() });
   say(null, "sec-ch-ua", [P.http?.["sec-ch-ua"], R.http?.["sec-ch-ua"], P.http?.["accept-encoding"], R.http?.["accept-encoding"]]);
 
+  console.log("\n# what a server sees of the connection");
+  const wire = async (bin, args = []) => { const [c] = await open(bin, args); try { const p = c.pages()[0]; const o = {}; for (const [k, u] of [["peet", "https://tls.peet.ws/api/all"], ["cf", "https://www.cloudflare.com/cdn-cgi/trace"]]) { await p.goto(u, { timeout: 30000 }).catch(() => {}); o[k] = await p.evaluate(() => document.body.innerText).catch(() => ""); } let j = {}; try { j = JSON.parse(o.peet); } catch {} return { ja4: j.tls?.ja4, peetprint: j.tls?.peetprint_hash, h2: j.http2?.akamai_fingerprint, h2order: j.http2?.sentFrames?.find((f) => f.headers)?.headers?.map((h) => h.split(":")[h[0] === ":" ? 1 : 0]).join(), http: j.http_version, cf: (o.cf.match(/(http|tls|kex)=.*/g) || []).join(" ") }; } finally { await c.close().catch(() => {}); } };
+  const wr = await wire(real), wp = await wire(ours), wn = await wire(ours, nick(7)); for (const k of Object.keys(wr)) { say(wr[k] === undefined ? null : wp[k] === wr[k], `${k}: as the real one`, wp[k] === wr[k] ? String(wp[k]).slice(0, 160) : [wp[k], wr[k]]); if (wn[k] !== wp[k]) say(null, `${k}: as a nick`, wn[k]); }
+
   console.log("\n# as a nick");
   const A = await read("nick-a", ours, nick(123456789)), A2 = await read("nick-a-again", ours, nick(123456789)), B = await read("nick-b", ours, nick(987654321));
   say(A.cpu === 12, "cpu", A.cpu); say(A.mem === 8, "memory", A.mem); say(A.tz === "Asia/Saigon" && A.off === -420, "time zone, by the name Chrome itself uses", [A.tz, A.off, A.str]);
@@ -87,10 +91,10 @@ try {
   for (const k of ["ua", "platform", "cpu", "mem", "langs", "tz", "off", "uad", "gl", "gpu", "canvas", "solid", "empty"]) say(eq(A[k], A.worker?.[k]), `worker agrees: ${k}`, eq(A[k], A.worker?.[k]) ? "" : [A[k], A.worker?.[k] ?? A.worker]);
   say(eq(A.frame, { ua: A.ua, platform: A.platform, cpu: A.cpu, mem: A.mem, tz: A.tz, screen: A.screen?.slice(0, 2) }), "iframe agrees", A.frame);
   for (const k of ["canvas", "dataUrl", "audio", "rects", "text", "fonts", "gl", "uad", "cpu", "mem"]) say(eq(A[k], A2[k]), `same nick, next start: ${k}`, eq(A[k], A2[k]) ? "" : [A[k], A2[k]]);
-  for (const k of ["canvas", "dataUrl", "audio", "rects", "text"]) say(!eq(A[k], B[k]), `other nick differs: ${k}`, [A[k], B[k]].map((x) => JSON.stringify(x).slice(0, 90)));
+  for (const k of ["canvas", "dataUrl", "audio", "rects", "text"]) say(!eq(A[k], B[k]), `other nick differs: ${k}`, [A[k], B[k]].map((x) => String(JSON.stringify(x)).slice(0, 90)));
   say(A.canvas?.[1] && A.canvas?.[2] && A.dataUrl?.[1], "canvas read twice is the same", [A.canvas, A.dataUrl]); say(A.solid === P.solid && A.empty === P.empty, "no noise on a flat or an empty canvas", [A.solid, A.empty]); say(A.rectsTwice === true, "rects agree with each other", A.rectsTwice);
   say(A.webdriver === false, "webdriver", A.webdriver); say(A.cdp === false, "devtools not seen", A.cdp); say(A.native?.length === 0, "functions look native", A.native);
-  for (const k of ["globals", "nav", "doc", "el", "html", "css", "codecs", "quota", "media", "touch", "pdf", "perms"]) say(eq(A[k], P[k]), `switches change nothing else: ${k}`, eq(A[k], P[k]) ? "" : [A[k], P[k]].map((x) => JSON.stringify(x).slice(0, 120)));
+  for (const k of ["globals", "nav", "doc", "el", "html", "css", "codecs", "quota", "media", "touch", "pdf", "perms"]) say(eq(A[k], P[k]), `switches change nothing else: ${k}`, eq(A[k], P[k]) ? "" : [A[k], P[k]].map((x) => String(JSON.stringify(x)).slice(0, 120)));
 
   console.log("\n# a profile keeps its sign-in");
   const [c1, dir] = await open(ours, nick(5)); { const p = c1.pages()[0]; await p.goto(origin + "/"); await p.evaluate(() => { document.cookie = "keep=1; max-age=99999"; localStorage.k = "1"; }); await c1.addCookies([{ name: "sec", value: "s1", domain: "localhost", path: "/", httpOnly: true, expires: Date.now() / 1e3 + 9e4 }]); await p.waitForTimeout(1500); await c1.close(); }

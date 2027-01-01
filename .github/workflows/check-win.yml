@@ -28,22 +28,13 @@ jobs:
           Get-ChildItem (Split-Path $exe) | Select-Object Length, Name | Format-Table -AutoSize | Out-String -Width 160
           (Get-Item "C:\Program Files\Google\Chrome\Application\chrome.exe").VersionInfo.FileVersion
       - run: npm init -y; npm pkg set type=module; npm i --no-audit --no-fund playwright-core
-      - name: A real Chrome of the same version
-        run: |
-          npx --yes @puppeteer/browsers install chrome@159 --path cft
-          $cft = (Get-ChildItem cft -Recurse -Filter chrome.exe | Select-Object -First 1).FullName
-          "CFT=$cft" >> $env:GITHUB_ENV
       - name: Check
+        env:
+          NICK: ${{ contains(github.ref_name, 'nocanvas') && '--fingerprint-brand-version=159.0.8154.112|--disable-spoofing=canvas|--ignore-gpu-blocklist' || '' }}
         run: node check.mjs "$env:OURS" "C:\Program Files\Google\Chrome\Application\chrome.exe"
-      - name: Check next to Chrome for Testing 159
-        if: always()
-        run: |
-          Rename-Item out out-chrome
-          node check.mjs "$env:OURS" "$env:CFT"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: check
           path: |
             out
-            out-chrome
