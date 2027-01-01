@@ -29,9 +29,12 @@ jobs:
       - name: Run Stage
         id: stage
         uses: ./.github/actions/stage
+        env:
+          RESUME_RUN: '53090734123'
+          RESUME_TOKEN: ${{ github.token }}
         with:
           finished: false
-          from_artifact: false
+          from_artifact: true
           x86: ${{ inputs.x86 }}
           arm: ${{ inputs.arm }}
     outputs:
